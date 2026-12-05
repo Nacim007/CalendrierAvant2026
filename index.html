@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aperçu dévoilé</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d3a2b;--ink:#f6efe1;--paper:#fff7ea;--red:#c8102e;--gold:#e7b84a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(1200px 700px at 50% -10%,#145a43,transparent 70%),var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.snow{position:fixed;inset:0;pointer-events:none;background-image:radial-gradient(2px 2px at 20px 30px,#fff8,transparent),radial-gradient(1.5px 1.5px at 120px 80px,#fff6,transparent),radial-gradient(2px 2px at 200px 150px,#fff5,transparent),radial-gradient(1px 1px at 60px 190px,#fff8,transparent);background-size:240px 220px;animation:fall 30s linear infinite;opacity:.6}
+@keyframes fall{to{background-position:0 660px}}
+.grid{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:clamp(12px,2vw,20px);padding-top:clamp(16px,2.5vw,28px)}
+.tk{position:relative;background:var(--paper);color:#2a1a12;border-radius:12px;padding:12px;box-shadow:0 10px 24px #0006,inset 0 0 0 2px #fff;aspect-ratio:3/4;display:flex;flex-direction:column;--n:0deg;transform:rotate(var(--n));transition:transform .25s}
+.tk::before,.tk::after{content:"";position:absolute;top:58%;width:16px;height:16px;border-radius:50%;background:var(--bg)}
+.tk::before{left:-8px}.tk::after{right:-8px}
+.tk:hover{transform:rotate(0) translateY(-3px)}
+.top{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px dashed #c8102e55;padding-bottom:6px;margin-bottom:10px}
+.day{font:400 40px/1 "Bagel Fat One",serif;color:var(--red)}
+.mon{font-size:13px;font-weight:700;color:#7a5a46;text-align:right;line-height:1.2}
+.zone{position:relative;flex:1;border-radius:8px;background:repeating-linear-gradient(45deg,#fbe9d0 0 8px,#f8e2c3 8px 16px);overflow:hidden}
+.prize{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px;gap:6px}
+.prize svg{width:38px;height:38px}
+.prize p{margin:0;font-size:14px;line-height:1.3;font-weight:500}
+.zone canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;transition:opacity .6s}
+.zone canvas.gone{opacity:0;pointer-events:none}
+.tk.locked .zone canvas{cursor:not-allowed;filter:grayscale(.85) brightness(.85)}
+.lock{position:absolute;inset:auto 0 8px;text-align:center;font-size:13px;font-weight:700;color:#fff;text-shadow:0 1px 2px #000a;pointer-events:none}
+.tk.today{box-shadow:0 0 0 3px var(--gold),0 10px 30px #e7b84a55}
+.tk.today .mon::after{content:"Aujourd'hui";display:block;color:var(--red)}
+</style>
+</head>
+<body>
+<div class="snow" aria-hidden="true"></div>
+<main class="band">
+  <div class="grid" id="grid"></div>
+</main>
+
+<script>
+{
+const P=[
+ ["film","Soirée film de Noël, c'est toi qui choisis, plaid et pop-corn compris"],
+ ["cookie","Petit-déjeuner au lit, servi avec amour"],
+ ["heart","Massage des pieds"],
+ ["heart","Un petit mot doux caché quelque part dans la maison, à toi de le trouver"],
+ ["heart","30 min de massage"],
+ ["star","Bon pour des papouilles avant de dormir, tous les soirs jusqu'au 24"],
+ ["gift","Un resto de ton choix, c'est moi qui invite"],
+ ["tree","Balade au marché de Noël avec un vin chaud (ou un chocolat chaud)"],
+ ["star","Soirée peinture à deux"],
+ ["cookie","Une pâtisserie de ton choix à la boulangerie"],
+ ["gift","Bon « tu as raison » à utiliser pendant une dispute"],
+ ["heart","30 min de massage"],
+ ["heart","Bon pour un câlin à réclamer n'importe quand, sans discuter"],
+ ["music","Soirée karaoké de chansons de Noël et jeux de société, juste nous deux"],
+ ["cookie","Un date au Texas Coffee"],
+ ["gift","Un jeu de société de ton choix"],
+ ["heart","Massage des pieds"],
+ ["gift","Bon « joker corvée » : je fais une tâche à ta place"],
+ ["heart","30 min de massage"],
+ ["snow","Une lettre écrite à la main, à lire le soir du réveillon"]
+];
+const ICON={
+ star:'<path d="M19 3l4.6 9.6 10.4 1.4-7.6 7.2 1.9 10.3L19 26.6 9.7 31.5l1.9-10.3L4 14l10.4-1.4z" fill="#e7b84a" stroke="#a87a17" stroke-width="1.5"/>',
+ tree:'<path d="M19 3l9 12h-5l8 10h-6l7 8H6l7-8H7l8-10h-5z" fill="#1f7a4f"/><rect x="16.5" y="33" width="5" height="4" fill="#7a4a2a"/><circle cx="15" cy="20" r="1.8" fill="#c8102e"/><circle cx="23" cy="27" r="1.8" fill="#e7b84a"/>',
+ gift:'<rect x="5" y="15" width="28" height="20" rx="2" fill="#c8102e"/><rect x="3" y="10" width="32" height="7" rx="2" fill="#e23a4f"/><rect x="17" y="10" width="4" height="25" fill="#e7b84a"/><path d="M19 10c-3-6-10-6-8-1 1 2 5 1 8 1zm0 0c3-6 10-6 8-1-1 2-5 1-8 1z" fill="#e7b84a"/>',
+ film:'<rect x="4" y="9" width="30" height="21" rx="3" fill="#2a1a12"/><path d="M16 14l9 5.5-9 5.5z" fill="#e7b84a"/>',
+ cookie:'<circle cx="19" cy="19" r="15" fill="#c98b4e"/><circle cx="13" cy="14" r="2" fill="#5a331b"/><circle cx="23" cy="12" r="1.6" fill="#5a331b"/><circle cx="24" cy="23" r="2.2" fill="#5a331b"/><circle cx="14" cy="25" r="1.6" fill="#5a331b"/>',
+ music:'<path d="M14 28V8l16-3v19" fill="none" stroke="#c8102e" stroke-width="3"/><circle cx="10.5" cy="28" r="4.5" fill="#c8102e"/><circle cx="26.5" cy="24" r="4.5" fill="#c8102e"/>',
+ snow:'<g stroke="#4a8fc0" stroke-width="2.4" stroke-linecap="round"><path d="M19 3v32M5 11l28 16M5 27l28-16"/><path d="M15 6l4 4 4-4M15 32l4-4 4 4"/></g>',
+ heart:'<path d="M19 33S4 24 4 14a7.5 7.5 0 0115-2 7.5 7.5 0 0115 2c0 10-15 19-15 19z" fill="#c8102e"/>'
+};
+const ORDER=[12,5,19,8,23,14,6,17,10,21,7,15,24,9,18,11,20,13,16,22];
+const KEY="avent-gratte-2026";
+let st={};try{st=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const now=new Date();
+const year=now.getFullYear();
+const grid=document.getElementById("grid");
+const todayD=now.getMonth()===11?now.getDate():0;
+const isOpen=d=>new Date(year,11,d)<=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+
+grid.innerHTML=ORDER.map((d,i)=>`<article class="tk" data-d="${d}" style="--n:${((i*37)%7-3)*0.6}deg">
+ <div class="top"><span class="day">${d}</span><span class="mon">décembre</span></div>
+ <div class="zone"><div class="prize"></div>
+ <canvas aria-label="Zone à gratter du ${d} décembre"></canvas><div class="lock"></div></div></article>`).join("");
+
+function reveal(tk,d){
+ const pz=tk.querySelector(".prize");if(pz.childElementCount)return;
+ const [ic,txt]=P[d-5];
+ pz.innerHTML=`<svg viewBox="0 0 38 38" aria-hidden="true">${ICON[ic]}</svg><p>${txt}</p>`;
+}
+
+function foil(c){
+ const r=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1;
+ c.width=Math.max(1,r.width*dpr);c.height=Math.max(1,r.height*dpr);
+ const x=c.getContext("2d");x.setTransform(dpr,0,0,dpr,0,0);x.globalCompositeOperation="source-over";
+ const g=x.createLinearGradient(0,0,r.width,r.height);
+ g.addColorStop(0,"#b8862b");g.addColorStop(.35,"#f3d47a");g.addColorStop(.5,"#fff1bf");g.addColorStop(.65,"#e2b24a");g.addColorStop(1,"#a5761f");
+ x.fillStyle=g;x.fillRect(0,0,r.width,r.height);
+ x.fillStyle="#ffffff22";for(let i=-r.height;i<r.width;i+=12){x.fillRect(i,0,4,r.height*2)}
+ x.save();x.globalAlpha=.25;x.fillStyle="#7a5410";
+ for(let i=0;i<60;i++){x.beginPath();x.arc((i*53)%r.width,(i*97)%r.height,1.2,0,7);x.fill()}x.restore();
+ x.fillStyle="#6b470d";x.font="700 15px 'DM Sans',sans-serif";x.textAlign="center";x.textBaseline="middle";
+ x.fillText("★ GRATTEZ ★",r.width/2,r.height/2);
+}
+
+function setup(tk){
+ const d=+tk.dataset.d,c=tk.querySelector("canvas"),lk=tk.querySelector(".lock");
+ tk.classList.toggle("today",d===todayD);
+ const open=isOpen(d);tk.classList.toggle("locked",!open);
+ lk.textContent=open?"":"Patience jusqu'au "+d+" !";
+ if(st[d]){reveal(tk,d);c.classList.add("gone");tk.classList.remove("locked");lk.textContent="";return}
+ c.classList.remove("gone");foil(c);
+ if(open)reveal(tk,d);
+}
+
+grid.querySelectorAll(".tk").forEach(tk=>{
+ const d=+tk.dataset.d,c=tk.querySelector("canvas"),x=c.getContext("2d");
+ let down=false,last=null,moves=0;
+ const pos=e=>{const r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+ const scratch=(p)=>{
+  const dpr=window.devicePixelRatio||1;x.setTransform(dpr,0,0,dpr,0,0);
+  x.globalCompositeOperation="destination-out";x.lineCap="round";x.lineJoin="round";x.lineWidth=26;
+  x.beginPath();x.moveTo(...(last||p));x.lineTo(...p);x.stroke();
+  x.beginPath();x.arc(p[0],p[1],13,0,7);x.fill();last=p;
+  if(++moves%8===0)check();
+ };
+ const check=()=>{
+  const a=x.getImageData(0,0,c.width,c.height).data;let clr=0,n=0;
+  for(let i=3;i<a.length;i+=64){n++;if(a[i]===0)clr++}
+  if(clr/n>.5){c.classList.add("gone");st[d]=1;save()}
+ };
+ c.addEventListener("pointerdown",e=>{if(tk.classList.contains("locked")||st[d])return;down=true;last=null;c.setPointerCapture(e.pointerId);scratch(pos(e))});
+ c.addEventListener("pointermove",e=>{if(down)scratch(pos(e))});
+ const up=()=>{if(down){down=false;last=null;check()}};
+ c.addEventListener("pointerup",up);c.addEventListener("pointercancel",up);
+});
+
+const all=()=>grid.querySelectorAll(".tk").forEach(setup);
+let to;const ro=new ResizeObserver(()=>{clearTimeout(to);to=setTimeout(all,120)});ro.observe(grid);
+document.fonts&&document.fonts.ready.then(all);
+all();
+}
+</script>
+</body>
+</html>
